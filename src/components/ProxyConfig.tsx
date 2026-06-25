@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useStore } from '../store';
 import { useT } from '../i18n/useLocale';
 import { testConnection, getModelSuggestions, getDefaultProxyUrl, fetchModelsFromProxy } from '../utils/apiClient';
@@ -32,6 +32,15 @@ export default function ProxyConfig() {
   const t = useT();
   const [showKey, setShowKey] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAdvSampling, setShowAdvSampling] = useState(false);
+  const [showAdvPerformance, setShowAdvPerformance] = useState(false);
+  const [showAdvOutput, setShowAdvOutput] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem('apiConfigCollapsed') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('apiConfigCollapsed', collapsed ? '1' : '0'); } catch { /* ignore */ }
+  }, [collapsed]);
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -100,13 +109,19 @@ export default function ProxyConfig() {
 
   return (
     <div className="section">
-      <div className="section-header" onClick={() => {}}>
+      <div
+        className="section-header"
+        onClick={() => setCollapsed(c => !c)}
+        title={collapsed ? (locale === 'vi' ? 'Mở rộng' : 'Expand') : (locale === 'vi' ? 'Thu gọn' : 'Collapse')}
+      >
         <span className="section-title">
+          <ChevronDown size={14} className={`section-chevron ${collapsed ? 'collapsed' : ''}`} />
           <Settings size={16} style={{ color: 'var(--accent-primary)' }} />
           {t.apiConfiguration}
         </span>
         {statusBadge()}
       </div>
+      <div className={`section-collapse ${collapsed ? 'collapsed' : ''}`}>
       <div className="section-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {/* Provider */}
         <div>
@@ -148,12 +163,14 @@ export default function ProxyConfig() {
             <button
               className="btn btn-ghost btn-xs"
               onClick={() => setShowKey(!showKey)}
+              title={showKey ? (locale === 'vi' ? 'Ẩn key' : 'Hide key') : (locale === 'vi' ? 'Hiện key' : 'Show key')}
               style={{
                 position: 'absolute',
                 right: '4px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 padding: '4px',
+                color: showKey ? 'var(--accent-warning)' : 'var(--text-muted)',
               }}
               type="button"
             >
@@ -505,8 +522,26 @@ export default function ProxyConfig() {
           {showAdvanced && (
             <div
               className="fade-in"
-              style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}
             >
+              {/* ── Output sub-group ── */}
+              <div
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '6px',
+                  cursor: 'pointer', fontSize: '0.75rem',
+                  color: 'var(--text-secondary)', userSelect: 'none',
+                  padding: '4px 0',
+                }}
+                onClick={() => setShowAdvOutput(!showAdvOutput)}
+              >
+                {showAdvOutput ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                <span style={{ fontWeight: 600 }}>{locale === 'vi' ? 'Đầu ra' : 'Output'}</span>
+                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
+                  {locale === 'vi' ? '(token, prompt prefix)' : '(tokens, prompt prefix)'}
+                </span>
+              </div>
+              {showAdvOutput && (
+              <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingLeft: '14px', marginBottom: '4px' }}>
               {/* Max Tokens */}
               <div>
                 <label className="label">{t.maxTokensPerRequest}</label>
@@ -521,7 +556,46 @@ export default function ProxyConfig() {
                 <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   Gemini 2.5 Pro: max 65535 output tokens, 1M input context
                 </div>
+                {proxy.maxTokens > 100000 && (
+                  <div style={{
+                    fontSize: '0.65rem',
+                    color: 'var(--accent-warning)',
+                    marginTop: '4px',
+                    padding: '4px 6px',
+                    background: 'rgba(240,196,106,0.08)',
+                    border: '1px solid rgba(240,196,106,0.25)',
+                    borderRadius: 'var(--radius-sm)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}>
+                    ⚠ {locale === 'vi'
+                      ? `${proxy.maxTokens.toLocaleString()} tokens cao bất thường — phần lớn model giới hạn 8K–65K. Có thể gây timeout/billing cao.`
+                      : `${proxy.maxTokens.toLocaleString()} tokens is unusually high — most models cap at 8K–65K. May cause timeouts or high billing.`}
+                  </div>
+                )}
               </div>
+              </div>
+              )}
+
+              {/* ── Sampling sub-group ── */}
+              <div
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '6px',
+                  cursor: 'pointer', fontSize: '0.75rem',
+                  color: 'var(--text-secondary)', userSelect: 'none',
+                  padding: '4px 0', borderTop: '1px solid var(--border-subtle)',
+                }}
+                onClick={() => setShowAdvSampling(!showAdvSampling)}
+              >
+                {showAdvSampling ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                <span style={{ fontWeight: 600 }}>{locale === 'vi' ? 'Lấy mẫu' : 'Sampling'}</span>
+                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
+                  (temp, top-p/k, penalties)
+                </span>
+              </div>
+              {showAdvSampling && (
+              <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingLeft: '14px', marginBottom: '4px' }}>
 
               {/* Temperature */}
               <div>
@@ -633,6 +707,28 @@ export default function ProxyConfig() {
                   onChange={(e) => setProxy({ repetitionPenalty: parseFloat(e.target.value) })}
                 />
               </div>
+
+              </div>
+              )}
+
+              {/* ── Performance sub-group ── */}
+              <div
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '6px',
+                  cursor: 'pointer', fontSize: '0.75rem',
+                  color: 'var(--text-secondary)', userSelect: 'none',
+                  padding: '4px 0', borderTop: '1px solid var(--border-subtle)',
+                }}
+                onClick={() => setShowAdvPerformance(!showAdvPerformance)}
+              >
+                {showAdvPerformance ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                <span style={{ fontWeight: 600 }}>{locale === 'vi' ? 'Hiệu năng' : 'Performance'}</span>
+                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
+                  {locale === 'vi' ? '(delay, timeout, retry)' : '(delay, timeout, retry)'}
+                </span>
+              </div>
+              {showAdvPerformance && (
+              <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingLeft: '14px', marginBottom: '4px' }}>
 
               {/* Request Delay */}
               <div>
@@ -751,6 +847,8 @@ export default function ProxyConfig() {
                   Disable if proxy doesn't support streams
                 </span>
               </label>
+              </div>
+              )}
 
               {/* Reset Defaults */}
               <button
@@ -790,6 +888,7 @@ export default function ProxyConfig() {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

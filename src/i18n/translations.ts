@@ -73,6 +73,9 @@ const en = {
   worldbookBadge: '📖 Worldbook',
   cardBadge: '🃏 Card',
   depthPrompt: 'Depth prompt',
+  mvuBadge: 'MVU',
+  mvuYes: 'Yes',
+  mvuNo: 'No',
   specVersion: 'Spec',
 
   // Translation Config
@@ -414,6 +417,9 @@ const vi: TranslationKeys = {
   worldbookBadge: '📖 Worldbook',
   cardBadge: '🃏 Thẻ nhân vật',
   depthPrompt: 'Depth prompt',
+  mvuBadge: 'MVU',
+  mvuYes: 'Phải',
+  mvuNo: 'Không',
   specVersion: 'Phiên bản spec',
 
   // Translation Config

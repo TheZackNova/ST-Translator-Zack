@@ -1,7 +1,7 @@
 /* ─── IndexedDB Helper with Debouncing & Connection Cache ─── */
 
 let _db: IDBDatabase | null = null;
-const _debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const _debounceTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; value: any }>();
 
 export const IDB = {
     dbName: 'st-translator-db',
@@ -52,6 +52,7 @@ export const IDB = {
             });
         } catch (e) {
             console.error('IDB Set Error', e);
+            throw e;
         }
     },
 
@@ -61,35 +62,44 @@ export const IDB = {
      * Ideal for translation loop where updateField() fires per-field.
      */
     setDebounced(key: string, value: any, delayMs = 3000): void {
-        // Cancel any pending write for this key
         const existing = _debounceTimers.get(key);
-        if (existing) clearTimeout(existing);
+        if (existing) clearTimeout(existing.timer);
 
         const timer = setTimeout(() => {
             _debounceTimers.delete(key);
             this.set(key, value).catch(e => console.error('IDB debounced write error:', e));
         }, delayMs);
 
-        _debounceTimers.set(key, timer);
+        _debounceTimers.set(key, { timer, value });
     },
 
-    /** Flush a specific debounced key immediately */
+    /** Flush a specific debounced key immediately (writes the pending value now) */
     async flushDebounced(key: string): Promise<void> {
-        const timer = _debounceTimers.get(key);
-        if (timer) {
-            clearTimeout(timer);
+        const entry = _debounceTimers.get(key);
+        if (entry) {
+            clearTimeout(entry.timer);
             _debounceTimers.delete(key);
+            await this.set(key, entry.value);
         }
-        // The actual value needs to be re-provided, so this just clears the timer.
-        // For actual flush, call set() directly with the current value.
+    },
+
+    /** Flush ALL pending debounced writes immediately */
+    async flushAll(): Promise<void> {
+        const promises: Promise<void>[] = [];
+        for (const [key, entry] of _debounceTimers.entries()) {
+            clearTimeout(entry.timer);
+            promises.push(this.set(key, entry.value).catch(e => console.error('IDB flushAll error:', e)));
+        }
+        _debounceTimers.clear();
+        await Promise.all(promises);
     },
 
     async remove(key: string): Promise<void> {
         try {
             // Also cancel any pending debounced write
-            const timer = _debounceTimers.get(key);
-            if (timer) {
-                clearTimeout(timer);
+            const entry = _debounceTimers.get(key);
+            if (entry) {
+                clearTimeout(entry.timer);
                 _debounceTimers.delete(key);
             }
 
@@ -103,6 +113,7 @@ export const IDB = {
             });
         } catch (e) {
             console.error('IDB Remove Error', e);
+            throw e;
         }
     },
 
@@ -116,8 +127,8 @@ export const IDB = {
                 // Clear any pending debounced writes for matching keys
                 for (const key of _debounceTimers.keys()) {
                     if (key.startsWith(prefix)) {
-                        const timer = _debounceTimers.get(key);
-                        if (timer) clearTimeout(timer);
+                        const entry = _debounceTimers.get(key);
+                        if (entry) clearTimeout(entry.timer);
                         _debounceTimers.delete(key);
                     }
                 }
@@ -140,6 +151,14 @@ export const IDB = {
             });
         } catch (e) {
             console.error('IDB Clear Prefix Error', e);
+            throw e;
         }
     }
 };
+
+// Flush pending debounced writes before tab closes so no data is lost
+if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', () => {
+        IDB.flushAll().catch(() => {});
+    });
+}

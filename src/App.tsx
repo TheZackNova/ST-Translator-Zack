@@ -22,7 +22,8 @@ const AiCompanionPanel = lazy(() => import('./components/AiCompanionPanel'));
 const PresetPromptViewer = lazy(() => import('./components/PresetPromptViewer'));
 
 export default function App() {
-  const { toasts, removeToast, card, locale, setLocale, loadStateFromIDB } = useStore();
+  const { toasts, removeToast, card, locale, setLocale } = useStore();
+  const loadStateFromIDB = useStore((s) => s.loadStateFromIDB);
   const t = useT();
   const [showEjsCreator, setShowEjsCreator] = useState(false);
   const [showRegexManager, setShowRegexManager] = useState(false);
@@ -31,12 +32,12 @@ export default function App() {
 
   useEffect(() => {
     loadStateFromIDB();
-  }, [loadStateFromIDB]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (showRegexManager) {
     return (
       <div style={{ width: '100vw', height: '100vh', background: 'var(--bg-primary)' }}>
-        <Suspense fallback={<LazyFallback />}>
+        <Suspense fallback={<LazyFallback label="Loading Regex Manager…" />}>
           <RegexManagerPanel onClose={() => setShowRegexManager(false)} isFullscreen />
         </Suspense>
         <div className="toast-container">
@@ -226,12 +227,15 @@ export default function App() {
               </p>
             </div>
             <div
+              className="empty-state-steps"
               style={{
                 display: 'flex',
                 gap: '24px',
                 marginTop: '16px',
                 fontSize: '0.75rem',
                 color: 'var(--text-muted)',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
               }}
             >
               <Step num={1} text={t.stepConfigureApi} />
@@ -244,16 +248,16 @@ export default function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1200px' }}>
             <CardPreview />
             <TranslationProgress />
-            <Suspense fallback={<LazyFallback />}>
+            <Suspense fallback={<LazyFallback label="Loading Field Editor…" />}>
               <FieldEditor />
             </Suspense>
-            <Suspense fallback={<LazyFallback />}>
+            <Suspense fallback={<LazyFallback label="Loading Verify Panel…" />}>
               <VerifyPanel />
             </Suspense>
-            <Suspense fallback={<LazyFallback />}>
+            <Suspense fallback={<LazyFallback label="Loading Export Panel…" />}>
               <ExportPanel />
             </Suspense>
-            <Suspense fallback={<LazyFallback />}>
+            <Suspense fallback={<LazyFallback label="Loading Custom Translate…" />}>
               <CustomTranslatePanel />
             </Suspense>
           </div>
@@ -261,21 +265,21 @@ export default function App() {
 
         {/* EJS Creator Modal */}
         {showEjsCreator && (
-          <Suspense fallback={<LazyFallback />}>
+          <Suspense fallback={<LazyFallback label="Loading EJS Creator…" />}>
             <EjsCreatorPanel onClose={() => setShowEjsCreator(false)} />
           </Suspense>
         )}
 
         {/* AI Assistant Modal */}
         {showAiCompanion && (
-          <Suspense fallback={<LazyFallback />}>
+          <Suspense fallback={<LazyFallback label="Loading AI Companion (large module)…" />}>
             <AiCompanionPanel onClose={() => setShowAiCompanion(false)} />
           </Suspense>
         )}
 
         {/* Preset Prompt Viewer Modal */}
         {showPresetViewer && (
-          <Suspense fallback={<LazyFallback />}>
+          <Suspense fallback={<LazyFallback label="Loading Preset Viewer…" />}>
             <PresetPromptViewer onClose={() => setShowPresetViewer(false)} />
           </Suspense>
         )}
@@ -352,7 +356,7 @@ function Step({ num, text }: { num: number; text: string }) {
 }
 
 /** Skeleton placeholder shown while lazy components load */
-function LazyFallback() {
+function LazyFallback({ label }: { label?: string } = {}) {
   return (
     <div
       className="card"
@@ -360,8 +364,10 @@ function LazyFallback() {
         padding: '20px',
         minHeight: '80px',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: '10px',
       }}
     >
       <div
@@ -374,6 +380,11 @@ function LazyFallback() {
           animation: 'spin 0.8s linear infinite',
         }}
       />
+      {label && (
+        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+          {label}
+        </div>
+      )}
     </div>
   );
 }

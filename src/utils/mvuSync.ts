@@ -39,7 +39,11 @@ function parseJsonFromAi(responseText: string): any {
     }
   }
   
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`AI returned invalid JSON: ${text.slice(0, 200)}`);
+  }
 }
 
 /**

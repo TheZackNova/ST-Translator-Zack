@@ -64,8 +64,11 @@ function extractCSSPropertyZones(text: string): ProtectedZone[] {
   const styleBlockRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
   let sb: RegExpExecArray | null;
   while ((sb = styleBlockRe.exec(text)) !== null) {
-    const innerStart = sb.index + sb[0].indexOf(sb[1]);
-    const inner      = sb[1];
+    const inner = sb[1] ?? '';
+    // Locate inner content by finding the end of the opening tag, not indexOf(inner)
+    // (indexOf("") returns 0 which points at "<style>" instead of the content)
+    const openTagLen = sb[0].indexOf('>') + 1;
+    const innerStart = sb.index + openTagLen;
 
     // Match: optional-indent  PROPERTY-NAME  whitespace* : (not ::)
     // Intentionally wide — catches already-translated non-ASCII names too.
@@ -85,8 +88,11 @@ function extractCSSPropertyZones(text: string): ProtectedZone[] {
   const inlineRe = /\bstyle\s*=\s*(?:"([^"]*?)"|'([^']*?)')/gi;
   let im: RegExpExecArray | null;
   while ((im = inlineRe.exec(text)) !== null) {
-    const val    = im[1] ?? im[2];
-    const vStart = im.index + im[0].indexOf(val);
+    const val = im[1] ?? im[2];
+    if (val == null) continue; // defensive: optional capture group not matched
+    const vIdx = im[0].indexOf(val);
+    if (vIdx < 0) continue; // indexOf returned -1 (shouldn't happen but guard anyway)
+    const vStart = im.index + vIdx;
     zones.push({ start: vStart, end: vStart + val.length, reason: 'inline-style' });
   }
 

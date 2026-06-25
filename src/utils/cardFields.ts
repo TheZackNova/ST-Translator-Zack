@@ -711,21 +711,42 @@ export function getCardSummary(card: CharacterCard) {
   const regexCount = card.data?.extensions?.regex_scripts?.length ?? 0;
   const hasDepthPrompt = !!card.data?.extensions?.depth_prompt?.prompt;
   const spec = card.spec || 'unknown';
-  const tavernHelperCount = (() => {
-    let count = 0;
-    const th = card.data?.extensions?.tavern_helper as any;
-    if (Array.isArray(th)) {
-      // Tuple format: [ ["scripts", [...]] ]
-      const tuple = th.find((item: any) => Array.isArray(item) && item[0] === 'scripts' && Array.isArray(item[1]));
-      count += tuple ? tuple[1].length : th.filter((s: any) => s && typeof s === 'object' && !Array.isArray(s)).length;
-    } else if (th?.scripts) {
-      count += th.scripts.length;
-    }
-    if (Array.isArray(card.data?.extensions?.TavernHelper_scripts)) {
-      count += (card.data.extensions!.TavernHelper_scripts as any[]).length;
-    }
-    return count;
-  })();
 
-  return { name, lorebookCount, altGreetingsCount, regexCount, hasDepthPrompt, spec, tavernHelperCount };
+  // Collect TavernHelper scripts (count + content for MVU detection)
+  const collectThScripts = (): any[] => {
+    const scripts: any[] = [];
+    const keys = ['tavern_helper', 'TavernHelper', 'js_slash_runner', 'TavernHelper_scripts'];
+    for (const k of keys) {
+      const ext = card.data?.extensions?.[k];
+      if (!ext) continue;
+      if (Array.isArray(ext)) {
+        const tuple = ext.find((it: any) => Array.isArray(it) && it[0] === 'scripts' && Array.isArray(it[1]));
+        if (tuple) scripts.push(...tuple[1]);
+        else scripts.push(...ext.filter((s: any) => s && typeof s === 'object' && !Array.isArray(s)));
+      } else if (ext && typeof ext === 'object' && Array.isArray((ext as any).scripts)) {
+        scripts.push(...(ext as any).scripts);
+      }
+    }
+    return scripts;
+  };
+
+  const thScripts = collectThScripts();
+  const tavernHelperCount = thScripts.length;
+
+  // MVU detection: scan tavernHelper script bodies for known import URLs
+  const MVU_IMPORT_MARKERS = [
+    'StageDog/tavern_resource/dist/util/mvu_zod.js',
+    'MagicalAstrogy/MagVarUpdate/artifact/bundle.js',
+  ];
+  const isMvu = thScripts.some(s => {
+    if (!s || typeof s !== 'object') return false;
+    const body = (typeof s.content === 'string' ? s.content
+                : typeof s.script === 'string' ? s.script
+                : typeof s.code === 'string' ? s.code
+                : '') as string;
+    if (!body) return false;
+    return MVU_IMPORT_MARKERS.some(m => body.includes(m));
+  });
+
+  return { name, lorebookCount, altGreetingsCount, regexCount, hasDepthPrompt, spec, tavernHelperCount, isMvu };
 }

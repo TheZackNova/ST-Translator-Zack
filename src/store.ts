@@ -131,6 +131,8 @@ interface AppState {
   deleteAllCaches: () => Promise<void>;
 }
 
+const _toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 export const useStore = create<AppState>((set) => ({
   card: null,
   cardFileName: '',
@@ -140,11 +142,16 @@ export const useStore = create<AppState>((set) => ({
   _pngArrayBuffer: null,
   _blobUrl: null,
   setCard: (card, fileName, originalImage = null, contentType = 'card', originalWorldbook = null) => {
-    // Revoke previous Blob URL if any
-    const prev = useStore.getState()._blobUrl;
-    if (prev) URL.revokeObjectURL(prev);
-
-    set((s) => ({
+    set((s) => {
+      // Revoke previous Blob URL inside set() to avoid stale-state race condition
+      if (s._blobUrl) URL.revokeObjectURL(s._blobUrl);
+      // Extract fields immediately based on currently-enabled groups so the
+      // Field Editor renders right after import (no need to toggle a group first).
+      const enabledGroupIds = s.translationConfig.fieldGroups
+        .filter((g: FieldGroupConfig) => g.enabled)
+        .map((g: FieldGroupConfig) => g.id);
+      const initialFields = card ? extractTranslatableFields(card, enabledGroupIds) : [];
+      return {
       card,
       cardFileName: fileName,
       originalImage,
@@ -152,7 +159,7 @@ export const useStore = create<AppState>((set) => ({
       contentType,
       originalWorldbook,
       // ═══ Reset ALL translation state for the new card ═══
-      fields: [],
+      fields: initialFields,
       phase: 'idle' as TranslationPhase,
       logs: [],
       currentFieldIndex: 0,
@@ -167,14 +174,20 @@ export const useStore = create<AppState>((set) => ({
       },
       mvuKeyMetadata: {},
       mvuDictionaryHistory: [],
-    }));
+      };
+    });
     // Clear Translation Memory on card load
     clearTranslationMemory().catch(e => console.warn('[TM] Clear error:', e));
     LS.set('st-translator-mvu-dict', {});
     LS.set('st-translator-ejs-entry-dict', {});
     LS.set('st-translator-ejs-keyword-dict', {});
-    // Clear stale fields cache in IDB so it won't reload old card's fields
-    IDB.remove('st-translator-fields-data');
+    // Persist freshly-extracted fields (or clear if none) so reload won't show stale data
+    const freshFields = useStore.getState().fields;
+    if (freshFields.length > 0) {
+      IDB.set('st-translator-fields-data', { fields: freshFields, phase: 'idle' });
+    } else {
+      IDB.remove('st-translator-fields-data');
+    }
     // Separate image from card data in IDB — avoids serializing huge base64/blob
     IDB.set('st-translator-card-data', { card, cardFileName: fileName, contentType, originalWorldbook });
     
@@ -785,11 +798,24 @@ export const useStore = create<AppState>((set) => ({
   addToast: (level, message) => {
     const id = crypto.randomUUID();
     set((s) => ({ toasts: [...s.toasts, { id, level, message }] }));
-    setTimeout(() => {
+    // Dynamic duration: long/error messages stay longer so users can read them
+    const baseDuration = level === 'error' ? 8000 : 5000;
+    const extra = Math.min(Math.floor(message.length / 40) * 1000, 10000);
+    const duration = baseDuration + extra;
+    const timer = setTimeout(() => {
+      _toastTimers.delete(id);
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-    }, 5000);
+    }, duration);
+    _toastTimers.set(id, timer);
   },
-  removeToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  removeToast: (id) => {
+    const timer = _toastTimers.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      _toastTimers.delete(id);
+    }
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+  },
 
   // ─── UI ───
   locale: (LS.get('st-translator-locale', 'en') as Locale) || 'en',

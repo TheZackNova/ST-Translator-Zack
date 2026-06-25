@@ -6,7 +6,7 @@ import { aiVerifyCard, aiVerifyCardStreaming, aiRegexScan, aiRegexFixAll, quickV
 import type { VerifyIssue, VerifyResult, FieldIssue, AIFixReport, StreamingVerifyProgress, RegexScanProgress, RegexFixResult } from '../utils/aiVerify';
 import { crossCheckHtmlVsInitvar, validateFindRegexVsNarrative } from '../utils/mvuValidator';
 import type { CrossCheckResult, FindRegexValidationResult } from '../utils/mvuValidator';
-import { ShieldCheck, AlertTriangle, AlertCircle, Info, Loader2, Zap, Eye, ChevronDown, ChevronUp, Wrench, FileWarning, Code2, Braces, Hash, Type, ArrowLeftRight, CheckCircle2, Pencil, Save, Bot, XCircle, Link2, Diff, GitCompare, Fingerprint, Regex, Check, X, Copy } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, AlertCircle, Info, Loader2, Zap, Eye, ChevronDown, ChevronUp, Wrench, FileWarning, Code2, Braces, Hash, Type, ArrowLeftRight, CheckCircle2, Pencil, Save, Bot, XCircle, Link2, Diff, GitCompare, Fingerprint, Regex, Check, X, Copy, MoreHorizontal } from 'lucide-react';
 
 const SEVERITY_CONFIG = {
   error: { color: 'var(--accent-danger)', bg: 'rgba(255,82,82,0.06)', icon: AlertCircle, label: 'Error' },
@@ -52,8 +52,10 @@ export default function VerifyPanel() {
   const t = useT() as Record<string, string>;
   const isVi = locale === 'vi';
 
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
   const [fieldIssues, setFieldIssues] = useState<FieldIssue[]>([]);
+  const [hasFieldVerified, setHasFieldVerified] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [activeTab, setActiveTab] = useState<VerifyTab>('field');
   const [expandedIssues, setExpandedIssues] = useState<Set<string>>(new Set());
@@ -99,6 +101,7 @@ export default function VerifyPanel() {
     try {
       const issues = verifyFields(fields, translationConfig.mvuDictionary, translationConfig.sourceLanguage);
       setFieldIssues(issues);
+      setHasFieldVerified(true);
       addLog('info', `Field verify: ${issues.length} issues (${issues.filter(i => i.severity === 'error').length} errors)`);
 
       // ─── Cross-check: HTML ↔ Initvar ───
@@ -459,11 +462,13 @@ export default function VerifyPanel() {
             {t.verifyTitle}
           </h3>
         </div>
-        {fieldIssues.length > 0 && (
+        {(fieldIssues.length > 0 || hasFieldVerified) && (
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
             {fieldErrors > 0 && <Badge color="var(--accent-danger)" bg="rgba(255,82,82,0.1)" text={`${fieldErrors} ${t.verifyErrors}`} />}
             {fieldWarnings > 0 && <Badge color="var(--accent-warning)" bg="rgba(240,196,106,0.1)" text={`${fieldWarnings} ${t.verifyWarnings}`} />}
-            {fieldIssues.length === 0 && <Badge color="var(--accent-success)" bg="rgba(76,175,80,0.1)" text={`✅ ${t.verifyPass}`} />}
+            {hasFieldVerified && fieldIssues.length === 0 && (
+              <Badge color="var(--accent-success)" bg="rgba(76,175,80,0.1)" text={`✅ ${t.verifyPass || (isVi ? 'Không có vấn đề' : 'No issues')}`} />
+            )}
           </div>
         )}
       </div>
@@ -505,13 +510,6 @@ export default function VerifyPanel() {
             </button>
           )}
         </div>
-        <button className="btn btn-secondary" onClick={() => setShowDiff(!showDiff)}
-          disabled={fields.filter(f => f.translated).length === 0}
-          style={{ padding: '8px 12px', fontSize: '0.8rem',
-            background: showDiff ? 'rgba(124,106,240,0.12)' : undefined,
-            color: showDiff ? 'var(--accent-primary)' : undefined }}>
-          <GitCompare size={14} /> {t.diffCompare}
-        </button>
         <div style={{ display: 'flex', gap: '3px' }}>
           <button className="btn btn-secondary" onClick={handleRegexScan}
             disabled={isRegexScanning || isVerifying || fields.filter(f => f.group === 'regex' && f.translated).length === 0}
@@ -529,6 +527,62 @@ export default function VerifyPanel() {
               style={{ padding: '8px', color: 'var(--accent-danger)' }}>
               <XCircle size={14} />
             </button>
+          )}
+        </div>
+
+        {/* More Options dropdown */}
+        <div style={{ position: 'relative' }}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => setShowMoreOptions(v => !v)}
+            title={isVi ? 'Tùy chọn thêm' : 'More options'}
+            style={{ padding: '8px 10px', fontSize: '0.8rem',
+              background: showDiff || showMoreOptions ? 'rgba(124,106,240,0.12)' : undefined,
+              color: showDiff ? 'var(--accent-primary)' : undefined }}
+          >
+            <MoreHorizontal size={14} />
+            {showDiff && (
+              <span style={{
+                position: 'absolute', top: '4px', right: '4px',
+                width: '6px', height: '6px', borderRadius: '50%',
+                background: 'var(--accent-primary)',
+              }} />
+            )}
+          </button>
+          {showMoreOptions && (
+            <>
+              <div
+                onClick={() => setShowMoreOptions(false)}
+                style={{ position: 'fixed', inset: 0, zIndex: 10 }}
+              />
+              <div
+                className="fade-in"
+                style={{
+                  position: 'absolute', top: 'calc(100% + 4px)', right: 0,
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '4px',
+                  minWidth: '180px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+                  zIndex: 20,
+                }}
+              >
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => { setShowDiff(!showDiff); setShowMoreOptions(false); }}
+                  disabled={fields.filter(f => f.translated).length === 0}
+                  style={{
+                    width: '100%', justifyContent: 'flex-start',
+                    padding: '6px 10px', fontSize: '0.78rem',
+                    color: showDiff ? 'var(--accent-primary)' : undefined,
+                  }}
+                >
+                  <GitCompare size={14} /> {t.diffCompare}
+                  {showDiff && <Check size={12} style={{ marginLeft: 'auto' }} />}
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>

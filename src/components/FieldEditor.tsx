@@ -839,6 +839,7 @@ const VirtualFieldTableRow = memo(({
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               className="field-name"
+              title={field.label}
               style={{
                 textDecoration: field.status === 'ignored' ? 'line-through' : 'none',
                 color: field.status === 'ignored' ? 'var(--text-muted)' : 'var(--accent-secondary)',
@@ -1044,9 +1045,15 @@ function VirtualTableView({
     // Grid row content height is determined by the maximum height of columns
     contentHeight = Math.max(originalHeight, textareaHeight);
 
-    // 3. Error message height
+    // 3. Error message height — account for long error strings that wrap
     if (field.error) {
-      contentHeight += 24;
+      const errorLen = field.error.length;
+      // ~50 chars per line at 0.65rem in the name column width, line-height ~14px
+      const errorLines = Math.max(1, Math.ceil(errorLen / 50));
+      // Also count explicit newlines
+      const explicitLines = field.error.split('\n').length;
+      const totalLines = Math.max(errorLines, explicitLines);
+      contentHeight += Math.min(totalLines, 6) * 14 + 8;
     }
 
     // 4. Chunk details block height estimation

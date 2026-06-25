@@ -97,7 +97,9 @@ export const embedCharaToPNG = async (originalDataUrl: string | ArrayBuffer, new
     let uint8: Uint8Array;
     if (typeof originalDataUrl === 'string') {
         // 1. extract base64 from dataUrl
-        const b64 = originalDataUrl.split(',')[1];
+        const parts = originalDataUrl.split(',');
+        if (parts.length < 2) throw new Error('Invalid data URL: missing base64 payload');
+        const b64 = parts[1];
         const binStr = atob(b64);
         uint8 = new Uint8Array(binStr.length);
         for(let i=0; i<binStr.length; i++) uint8[i] = binStr.charCodeAt(i);

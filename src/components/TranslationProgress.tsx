@@ -162,10 +162,11 @@ function ModModePanel() {
   const hasInstructions = Boolean(translationConfig.modInstructions?.trim());
 
   const getETA = () => {
-    if (!startTime || doneFields === 0) return '--';
+    if (!startTime || doneFields === 0) return '(calculating…)';
     const elapsed = Date.now() - startTime;
     const avg = elapsed / doneFields;
     const remaining = avg * (totalFields - doneFields - errorFields - skippedFields - ignoredFields);
+    if (remaining <= 0) return '~0s';
     return remaining < 60000 ? `${Math.ceil(remaining / 1000)}s` : `${Math.ceil(remaining / 60000)}m`;
   };
 
@@ -195,7 +196,10 @@ function ModModePanel() {
         </h3>
         {isTranslating && (
           <div style={{ display: 'flex', gap: '12px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span
+              title={getETA().includes('calculating') ? 'Waiting for first field to complete to estimate remaining time' : 'Estimated time remaining based on average per-field duration'}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
               <Clock size={12} /> {t.eta}: {getETA()}
             </span>
           </div>
@@ -497,10 +501,11 @@ function TranslationPanel() {
   const isCancelled = phase === 'cancelled';
 
   const getETA = () => {
-    if (!startTime || doneFields === 0) return '--';
+    if (!startTime || doneFields === 0) return '(calculating…)';
     const elapsed = Date.now() - startTime;
     const avg = elapsed / doneFields;
     const remaining = avg * (totalFields - doneFields - errorFields - skippedFields - ignoredFields);
+    if (remaining <= 0) return '~0s';
     return remaining < 60000 ? `${Math.ceil(remaining / 1000)}s` : `${Math.ceil(remaining / 60000)}m`;
   };
 
@@ -516,7 +521,10 @@ function TranslationPanel() {
         </h3>
         {totalFields > 0 && (
           <div style={{ display: 'flex', gap: '12px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span
+              title={getETA().includes('calculating') ? 'Waiting for first field to complete to estimate remaining time' : 'Estimated time remaining based on average per-field duration'}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
               <Clock size={12} /> {t.eta}: {getETA()}
             </span>
             <span>~{estimatedTokens.toLocaleString()} {t.tokens}</span>

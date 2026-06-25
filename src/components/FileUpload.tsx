@@ -13,6 +13,7 @@ import {
   Code,
   Layers,
   Puzzle,
+  Database,
   X,
   Globe,
   Loader,
@@ -294,6 +295,12 @@ export default function FileUpload() {
                 {(summary?.tavernHelperCount ?? 0) > 0 && (
                   <StatItem icon={<Puzzle size={13} />} label="TavernHelper" value={`${summary?.tavernHelperCount}`} />
                 )}
+                <StatItem
+                  icon={<Database size={13} />}
+                  label={t.mvuBadge}
+                  value={summary?.isMvu ? `✓ ${t.mvuYes}` : `— ${t.mvuNo}`}
+                  highlight={summary?.isMvu ? 'success' : undefined}
+                />
               </div>
             )}
 
@@ -320,7 +327,13 @@ export default function FileUpload() {
   );
 }
 
-function StatItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function StatItem({ icon, label, value, highlight }: { icon: React.ReactNode; label: string; value: string; highlight?: 'success' | 'warning' }) {
+  const valueColor = highlight === 'success' ? 'var(--accent-success)'
+    : highlight === 'warning' ? 'var(--accent-warning)'
+    : 'var(--text-primary)';
+  const bg = highlight === 'success' ? 'rgba(76,175,80,0.08)'
+    : highlight === 'warning' ? 'rgba(240,196,106,0.08)'
+    : 'var(--bg-primary)';
   return (
     <div
       style={{
@@ -328,14 +341,14 @@ function StatItem({ icon, label, value }: { icon: React.ReactNode; label: string
         alignItems: 'center',
         gap: '6px',
         padding: '6px 8px',
-        background: 'var(--bg-primary)',
+        background: bg,
         borderRadius: 'var(--radius-sm)',
         fontSize: '0.75rem',
       }}
     >
       <span style={{ color: 'var(--text-muted)' }}>{icon}</span>
       <span style={{ color: 'var(--text-muted)' }}>{label}:</span>
-      <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{value}</span>
+      <span style={{ color: valueColor, fontWeight: 600 }}>{value}</span>
     </div>
   );
 }

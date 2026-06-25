@@ -529,20 +529,49 @@ export default function TranslateConfig() {
             </div>
 
             {/* Model Routing */}
-            <div style={{ marginTop: '16px', marginBottom: '16px' }}>
-              <label className="checkbox-wrapper" style={{ marginBottom: '8px' }}>
-                <input
-                  type="checkbox"
-                  checked={translationConfig.enableModelRouting}
-                  onChange={(e) => setTranslationConfig({ enableModelRouting: e.target.checked })}
-                />
-                <div>
-                  <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{t.enableModelRouting || 'Enable Model Routing'}</span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', display: 'block' }}>
-                    {t.modelRoutingDesc || 'Override global model for specific groups or entries.'}
-                  </span>
-                </div>
-              </label>
+            <div style={{ marginTop: '16px', marginBottom: '16px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
+                <label className="checkbox-wrapper" style={{ marginBottom: 0, flex: 1 }}>
+                  <input
+                    type="checkbox"
+                    checked={translationConfig.enableModelRouting}
+                    onChange={(e) => setTranslationConfig({ enableModelRouting: e.target.checked })}
+                  />
+                  <div>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{t.enableModelRouting || 'Enable Model Routing'}</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', display: 'block' }}>
+                      {t.modelRoutingDesc || 'Override global model for specific groups or entries.'}
+                    </span>
+                  </div>
+                </label>
+                {(() => {
+                  const groupOverrides = Object.values(translationConfig.groupModelRouting || {}).filter(v => v && v.trim()).length;
+                  const entryOverrides = Object.values(translationConfig.entryModelRouting || {}).filter(v => v && v.trim()).length;
+                  const total = groupOverrides + entryOverrides;
+                  if (total === 0) return null;
+                  const isActive = translationConfig.enableModelRouting;
+                  return (
+                    <span
+                      title={locale === 'vi'
+                        ? `${groupOverrides} nhóm + ${entryOverrides} mục đã override`
+                        : `${groupOverrides} groups + ${entryOverrides} entries overridden`}
+                      style={{
+                        fontSize: '0.65rem',
+                        padding: '3px 8px',
+                        borderRadius: '999px',
+                        background: isActive ? 'rgba(124,106,240,0.15)' : 'rgba(160,160,160,0.1)',
+                        color: isActive ? 'var(--accent-primary)' : 'var(--text-muted)',
+                        border: `1px solid ${isActive ? 'rgba(124,106,240,0.35)' : 'var(--border-subtle)'}`,
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        alignSelf: 'center',
+                      }}
+                    >
+                      🎯 {total} {locale === 'vi' ? 'override' : 'overrides'}
+                    </span>
+                  );
+                })()}
+              </div>
 
               {translationConfig.enableModelRouting && (
                 <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
